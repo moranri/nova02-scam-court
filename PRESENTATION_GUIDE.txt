@@ -1,0 +1,35 @@
+NOVA-02 SCAM COURT — 5–7 MINUTE CLASS DEMO
+
+BEFORE CLASS
+Keep the PC plugged in and awake; confirm model_ready=true on the public app.
+Use only the fictional sample messages. Do not open a real key file or personal inbox.
+Run the Scholarship alert sample with independent second look enabled once before class.
+Keep the recorded walkthrough and downloaded artifact JSON ready as fallback.
+
+0:00–0:45 — Problem and improvement
+“My midterm offered rule-based study tools. The final runs four real local-model agents with a bounded review loop. It helps inspect suspicious-message text, but it cannot certify a sender.”
+
+0:45–1:30 — Start a live case
+Click Scholarship alert. Keep independent second look selected. Read and check consent, then Start investigation.
+Show the LIVE label and actual handoff/tool events. Explain that local CPU inference may take around a minute.
+
+1:30–3:00 — Explain the architecture while it runs
+Evidence extracts/selects exact quotes. Prosecutor argues concern. Defender challenges overconfidence. Judge weighs both sides. LangGraph routes state between them.
+The second-look request triggers a real second round of model calls—not a progress animation. A Judge revision can also trigger it.
+
+3:00–4:30 — Show revision and outputs
+Expand the trace. Point to round 0, Verifier revision, then round 1 Evidence/Prosecutor/Defender/Judge.
+Explain one changed argument. Show final concern, uncertainty, and independent verification steps.
+Download the JSON and click Verify artifact hashes. Hash integrity is not proof of semantic correctness.
+
+4:30–5:30 — Tests and limitations
+Show the automated-test count and actual live evaluation table in the report.
+Explain the normal-reminder misclassification, the three-example sample size, one-active-run limit, and dependency on the owner's PC.
+Never claim fivefold fraud-detection accuracy. The report compares five engineering capability gates.
+
+5:30–6:30 — Contributions and fallback
+Ricardo: project owner, review/rehearsal and class presentation. AI assistant: coding, design, automated testing and drafting support. Do not invent teammate work or peer feedback.
+If the backend is offline, show the explicitly labeled Recorded walkthrough; explain that this is a saved actual local-model run, not live execution.
+
+MANDATORY STUDENT ACTION
+Present in class and rehearse the demo yourself. A report or backup replay does not complete that requirement.

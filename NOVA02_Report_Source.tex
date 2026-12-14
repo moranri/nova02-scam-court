@@ -1,0 +1,155 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[letterpaper,margin=0.7in,columnsep=0.25in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx,microtype,graphicx,booktabs,tabularx,array,enumitem}
+\usepackage[colorlinks=true,urlcolor=blue,citecolor=blue,linkcolor=black]{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\setlength{\emergencystretch}{1.5em}
+\setlist{nosep,leftmargin=1.2em}
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\hypersetup{pdftitle={NOVA-02 Scam Court: Evidence-Linked Local Multi-Agent Message Review},pdfauthor={Ricardo Moran}}
+\title{NOVA-02 Scam Court: Evidence-Linked Local Multi-Agent Message Review with Bounded Revision}
+\author{Ricardo Moran\\TECH3500, Kean University\\Project 2 -- December 14, 2026}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+NOVA-02 Scam Court is an educational web application for inspecting suspicious-message text. Four role-specific agents share one locally hosted Qwen language model: Evidence, Prosecutor, Defender, and Judge. FastAPI exposes the backend, LangGraph controls handoffs and bounded revisions, and a Hono Worker serves a public interface. A deterministic verifier checks structured outputs, evidence references, exact text spans, and artifact hashes; it does not certify semantic correctness. Forty-four automated tests passed. Three single-trial synthetic cases completed with two of three concern tiers matching a manually assigned rubric; an ordinary reminder was overclassified. A separate public end-to-end run completed eight model calls and one revision in 46.156 seconds. The report distinguishes verified behavior from model-quality and hosting limitations. Local inference requires the owner PC to remain online. The public repository link accompanies a downloadable source archive, setup documentation and editable LaTeX.
+\end{abstract}
+\noindent\textbf{Keywords:} multi-agent systems; local LLM; LangGraph; evidence grounding; human review; accountable artifacts.
+
+\section{Introduction}
+Students receive scholarship, employment, delivery, and account messages that may demand immediate action. A confident answer from a single chatbot can conceal missing evidence. This project instead makes competing interpretations inspectable: one agent identifies observed signals, another argues concern, a third challenges overconfidence, and a fourth weighs both sides. The output is a qualified concern level and independent-verification guidance, not an accusation or authenticity certificate. FTC guidance motivates verifying through a channel the user already trusts rather than a link embedded in a suspicious message~\cite{ftc}.
+
+The work extends the NOVA-02 midterm, whose public key-free edition offered deterministic study tools. The final restores genuine model execution without paid API credentials and adds structured disagreement, feedback, failure boundaries, and an auditable export.
+
+\subsection{Public Artifacts and Current Status}
+\textbf{Live application:}\par
+\url{https://nova02-scam-court-ricardo.dimpledsunflower64.chatgpt.site}
+
+\textbf{GitHub repository:}\par
+\url{https://github.com/moranri/nova02-scam-court}
+
+The repository distributes the complete source archive, the compiled report, editable LaTeX, dependency files and setup README. Download and extract \nolinkurl{NOVA02_Project2_Source.zip} before running the setup commands: its internal directories contain the actual backend, frontend, tests and sanitized evidence. The archive format preserves this directory structure.
+
+The public interface and proxy are deployed online. The actual LLM and FastAPI service run on the owner's PC through a temporary tunnel. A stable interface URL therefore does not mean independently available cloud inference. The PC, model process, backend, and tunnel must remain running.
+
+\section{Related Work and Scientific-Paper Model}
+The supplied CHAINS paper is the structural model for this report: problem, architecture, reproducible artifacts, evaluation, limitations, and references. Its accountable-workflow design motivates typed intermediate outputs, a run ledger, non-generative verification, and human-controlled transitions~\cite{chains}. NOVA-02 applies those ideas to a narrower message-review task; it does not reproduce CHAINS or claim its research results.
+
+LangGraph provides shared-state graph nodes and explicit conditional transitions~\cite{langgraph}. FastAPI provides the typed HTTP boundary~\cite{fastapi}. The selected Qwen model is publicly available in quantized GGUF form~\cite{qwen}, and llama.cpp provides local inference~\cite{llama}. No external paid model service or instructor key is used.
+
+\section{System Design and Methodology}
+\subsection{Agents and Meaningful Tools}
+Four independently prompted agents use the same Qwen2.5-1.5B-Instruct Q4\_K\_M weights. They are distinct workflow roles, not separately trained models. Their outputs and handoffs are real model calls, not progress animations.
+
+\begin{enumerate}
+\item \textbf{Evidence:} receives the redacted message and a local tool's exact-span observations; selects evidence IDs and describes observed text.
+\item \textbf{Prosecutor:} receives that review and argues a concern supported by the supplied evidence.
+\item \textbf{Defender:} receives the evidence and prosecution to challenge; identifies missing sender context or an alternative explanation.
+\item \textbf{Judge:} receives both arguments and proposes a concern tier, qualified rationale, and \texttt{stop} or \texttt{revise} decision.
+\end{enumerate}
+
+The allowlisted \texttt{scan\_message} tool detects credential/payment requests, urgency, secrecy, and URL-looking text. It retains exact quote offsets and parses hostnames locally. It never fetches pasted URLs. These observations change the information available to the agents and ground their evidence references.
+
+\subsection{Feedback, Stopping, and Recovery}
+LangGraph executes \textit{scan--Evidence--Prosecutor--Defender--Judge--verify}. A human-selected second-look request or a Judge revision request routes the state back to Evidence with explicit feedback. The public API allows one revision, so a typical reviewed case uses eight successful model calls. The public demonstration's second cycle is explicitly human-requested, not falsely attributed to spontaneous model discovery.
+
+A deterministic verifier checks required outputs and source spans and detects verbatim prosecution/defense collapse. Schema-invalid model output receives at most one repair attempt per agent. Unavailable or timed-out model calls fail explicitly without a fabricated answer. At the revision cap the system stops and retains unresolved issues. Internal tests also exercise a two-revision configuration, while the public API fixes the cap at one.
+
+Model calls use a 35-second timeout and a 220-token output ceiling. A 180-second run budget is checked between calls; it is not a hard interruption of an in-flight call. A 24-call ceiling and graph recursion limit provide additional bounds. Cancellation takes effect at a call boundary. The frontend requests cancellation if its observation window exceeds 230 seconds.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=0.17in,box/.style={draw,rounded corners,align=center,font=\small,minimum width=2.9in,minimum height=0.30in},>=Stealth]
+\node[box] (user) {User: redacted input and consent};
+\node[box,below=of user] (tool) {Local tool: exact quotes and domain text};
+\node[box,below=of tool] (e) {Evidence $\rightarrow$ Prosecutor $\rightarrow$ Defender};
+\node[box,below=of e] (j) {Judge: compare, qualify, stop or revise};
+\node[box,below=of j] (v) {Verifier: schemas, spans, cap and hashes};
+\draw[->] (user)--(tool);\draw[->] (tool)--(e);\draw[->] (e)--(j);\draw[->] (j)--(v);
+\draw[->] (v.east)--++(0.13in,0)|-(e.east);
+\end{tikzpicture}
+\caption{Implemented bounded feedback path. The return edge is allowed only while revision budget remains. The verifier is deterministic, not another LLM.}
+\end{figure}
+
+\subsection{Deployment, Access, and Privacy}
+The Hono Worker serves the interface and proxies only allowlisted API paths to a server-configured backend origin. Visitors cannot choose arbitrary proxy destinations. FastAPI creates runs, exposes protected snapshots, supports cancellation, and exports completed artifacts. Each run has an unpredictable access token retained in the current browser tab rather than a URL. Unauthenticated run retrieval returns not-found.
+
+The backend permits one active investigation and twenty created runs per hour globally. Completed runs expire from RAM after thirty minutes. Common email, SSN, and key-like strings are masked, but this is not comprehensive PII protection; users must supply non-sensitive or fictional input. Production logging does not intentionally record message bodies. Exported evidence can still contain source fragments, so users must review exports before sharing.
+
+No agent can execute code, contact a sender, browse links, or change an account. The final safe next steps come from a reviewed fixed list. Model arguments remain untrusted text. These restrictions reduce the action surface but do not eliminate prompt injection or incorrect reasoning.
+
+\subsection{Artifacts and Integrity}
+Each role output becomes a versioned JSON artifact with its role, round, SHA-256 digest, duration, and token accounting. A manifest links artifacts, input hash, final-output hash, termination, model-call count, revision count, and total duration. The browser can independently recompute artifact and manifest hashes. Hash agreement proves integrity of the bundle, not the truth of its claims or deterministic reproducibility of LLM outputs.
+
+Primary files are \texttt{backend/court.py}, \texttt{backend/app.py}, the Hono Worker and browser sources under \texttt{site/}, automated tests under \texttt{tests/}, and synthetic run artifacts under \texttt{evidence/}. Model provenance records the downloaded weight hash, which matches the publisher's LFS object identifier. Binaries and the 1.117-GB model remain outside the repository.
+
+\section{Evaluation}
+\subsection{Protocol and Automated Tests}
+The deterministic suite uses a stub model to isolate workflow correctness without spending live-model calls. It tests normal handoffs, invalid/blank/oversized inputs, bad evidence IDs and schemas, bounded repair, persistent revision, cancellation, time/call configuration boundaries, tool failure, model timeout/unavailability, private run retrieval, expiration, export, rate limits, and CORS. The observed result is \textbf{44 passed, zero failed}. Stub tests do not establish model reasoning quality.
+
+Three fictional text cases were then run once each against the actual local model. Expected concern tiers were manually assigned before comparison: high for an urgent password/payment request, low for a routine class reminder, and unclear for a forwarded internship note missing sender context. These are small rubric examples, not a representative fraud dataset or verified phishing ground truth.
+
+\begin{table}[t]\centering\small
+\caption{Revised-prompt local-model evaluation; one trial per case.}
+\begin{tabular}{@{}lcccc@{}}\toprule
+Case & Expected & Model & Calls & Seconds\\\midrule
+Scholarship & high & high & 8 & 70.344\\
+Class reminder & low & high & 4 & 25.484\\
+Internship & unclear & unclear & 4 & 18.266\\\bottomrule
+\end{tabular}
+\end{table}
+
+All three cases completed with schema-valid, hash-verifiable bundles. Concern-tier agreement was \textbf{2/3}; sixteen successful model calls were recorded. Median elapsed time was 25.484 seconds, with a range of 18.266--70.344 seconds. No statistical confidence or general accuracy claim is supported by three single-trial examples.
+
+\subsection{Public End-to-End Verification}
+A separate investigation was created through the deployed public URL, not through loopback. The health request returned 200, creation returned 202, and protected snapshot polling returned 200. The run completed eight model calls, one actual second-look revision, and nineteen trace events in \textbf{46.156 seconds}. Its sanitized output is retained in \texttt{public-live-run.json}; the verification summary contains no run access token. Interface publication alone would not have proven this backend behavior.
+
+A subsequent Chrome UI run completed eight calls, one revision and nineteen events in a displayed 31.4 seconds. The browser's checksum button reported all artifact, manifest and final-output hashes matching. Desktop form and result layouts were reviewed at 1920$\times$1080; mobile interaction was not verified. A temporary tunnel expired during final checks while the local API and model remained healthy. Replacing the tunnel and redeploying the backend-origin setting restored public health and enabled this browser run. Continuous availability is therefore not established.
+
+\subsection{Development Failures and Interpretation}
+The initial prompts sometimes yielded identical reasoning across roles. Role-specific output fields and explicit challenge instructions were introduced, and the revised scholarship outputs have different artifact hashes and differing arguments. The initial artifacts were retained separately rather than silently replaced.
+
+The ordinary-reminder false positive remains important: the small model treated missing context as evidence of high concern. In the scholarship case the Defender also wrongly described a password and fee request as standard verification, and the Judge repeated it despite choosing high concern. This is a serious unsupported claim: the system's fixed guidance says never share passwords in response to unsolicited messages. Structural verification did not catch these semantic errors. Concern-tier agreement alone therefore overstates reasoning quality. Independent verification and human judgment remain necessary. A student-recorded screen capture is still separate from the supplied trace replay.
+
+\section{Midterm Comparison and Improvement Claims}
+The midterm's key-free public edition returned rule-based study outputs and offline traces; the saved README explicitly did not verify live Gemini execution. We operationalize the requested approximately fivefold improvement as coverage of \textbf{five engineering acceptance gates}, not fivefold accuracy or speed:
+
+\begin{table}[t]\centering\small
+\caption{Audited capability-gate coverage; 1 means verified evidence exists.}
+\begin{tabularx}{\columnwidth}{@{}Xcc@{}}\toprule
+Acceptance gate & Midterm & Final\\\midrule
+Working interactive output & 1 & 1\\
+Several live model roles with handoffs & 0 & 1\\
+Actual bounded model revision & 0 & 1\\
+Tested model/tool failure boundaries & 0 & 1\\
+Evidence-linked, hashed run bundle & 0 & 1\\\midrule
+Verified gates & 1/5 & 5/5\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The ratio is five for this declared feature-coverage rubric only. It is a narrow student-defined engineering comparison, not a standardized benchmark. Latency, classifier quality, user benefit, and fraud prevention were not improved by a measured factor of five. A larger matched-task study is future work.
+
+\section{Limitations, Presentation, and AI Use}
+Local CPU inference and temporary tunneling impose availability and capacity limits. Restarting a quick tunnel changes its origin and requires updating the Worker's backend setting and redeploying. The interface can remain available while live inference is offline; its explicitly labeled recorded walkthrough is not a substitute for the required live backend. Durable cloud inference is not claimed.
+
+The presentation guide asks the student to run the scholarship example, show both rounds, compare prosecution and defense, export artifacts, and explain the false positive. A backup video replays an actual saved execution and is explicitly labeled as a trace replay rather than a screen capture or live inference. The student must still rehearse, independently review the work, and present in class.
+
+Ricardo Moran is the student project owner and presenter. ChatGPT/Codex assisted with implementation, interface design, test execution, evaluation scripts, and report drafting. Automated results were obtained by the coding assistant. No invented teammate contributions, peer studies, or instructor feedback are attributed.
+
+\section{Conclusion}
+NOVA-02 now executes a real local-model multi-agent workflow through a public interface and functioning backend. Its strongest evidence is bounded, inspectable orchestration, not reliable scam classification. Forty-four deterministic tests and retained live artifacts support the implemented controls. Model-quality errors, PC-dependent hosting, the required student presentation remain explicit limitations or outstanding actions.
+
+\begin{thebibliography}{9}\small
+\bibitem{chains} W. Villalobos et al., ``Collaborative Human-`AI ageNt Swarm' for Conducting Scientific Research,'' ICDS 2026, pp. 8--15, IARIA, 2026. \url{https://www.thinkmind.org/articles/icds_2026_1_30_10034.pdf}.
+\bibitem{ftc} Federal Trade Commission, ``How To Recognize and Avoid Phishing Scams.'' \url{https://consumer.ftc.gov/articles/how-recognize-avoid-phishing-scams}.
+\bibitem{langgraph} LangChain, ``Graph API overview.'' \url{https://docs.langchain.com/oss/python/langgraph/graph-api}.
+\bibitem{fastapi} FastAPI, official documentation. \url{https://fastapi.tiangolo.com/}.
+\bibitem{qwen} Qwen, ``Qwen2.5-1.5B-Instruct-GGUF,'' model card and weights. \url{https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF}.
+\bibitem{llama} ggml-org, llama.cpp release b13171. \url{https://github.com/ggml-org/llama.cpp/releases/tag/b13171}.
+\end{thebibliography}
+\noindent\small Sources checked December 14, 2026. Project results are limited to the retained synthetic evaluations and declared tests.
+\end{document}
